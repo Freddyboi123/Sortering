@@ -35,7 +35,7 @@ public class QuickSort {
         int i = lo - 1; // a[lo..i] are smaller than the pivot
         for (int j = lo; j < hi; j++) {
             comparisons++;
-            if (a[j].price < pivot.price) {
+            if (a[j].compareTo(pivot) < 0) {
                 i++;
                 Main.step("  " + a[j] + " is smaller than the pivot and moves to the left");
                 if (i != j) {

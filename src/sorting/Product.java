@@ -1,13 +1,19 @@
 package sorting;
 
 /** A product in a webshop. We sort by price. */
-public class Product {
+public class Product implements Comparable<Product> {
     public final String name;
     public final int price;
 
     public Product(String name, int price) {
         this.name = name;
         this.price = price;
+    }
+
+    /** Negative if this is cheaper, 0 if same price, positive if more expensive. */
+    @Override
+    public int compareTo(Product other) {
+        return Integer.compare(this.price, other.price);
     }
 
     @Override

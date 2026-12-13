@@ -37,7 +37,7 @@ public class MergeSort {
         int i = 0, j = 0, k = 0;
         while (i < left.length && j < right.length) {
             comparisons++;
-            if (left[i].price <= right[j].price) { // '<=' -> on equal price take LEFT first -> STABLE
+            if (left[i].compareTo(right[j]) <= 0) { // '<= 0' -> on equal price take LEFT first -> STABLE
                 result[k++] = left[i++];
             } else {
                 result[k++] = right[j++];

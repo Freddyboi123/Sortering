@@ -18,7 +18,7 @@ public class BubbleSort {
             // so each pass can stop one position earlier.
             for (int j = 0; j < n - pass; j++) {
                 comparisons++;
-                if (list[j].price > list[j + 1].price) { // '>' (not '>=') -> equal prices never swap -> STABLE
+                if (list[j].compareTo(list[j + 1]) > 0) { // '> 0' (not '>= 0') -> equal prices never swap -> STABLE
                     String message = "Pass " + pass + ": " + list[j] + " and " + list[j + 1] + " swap places";
                     Main.swap(list, j, j + 1);
                     swaps++;

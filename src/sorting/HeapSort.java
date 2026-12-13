@@ -39,13 +39,13 @@ public class HeapSort {
             int largest = i;
             if (left < size) {
                 comparisons++;
-                if (a[left].price > a[largest].price) {
+                if (a[left].compareTo(a[largest]) > 0) {
                     largest = left;
                 }
             }
             if (right < size) {
                 comparisons++;
-                if (a[right].price > a[largest].price) {
+                if (a[right].compareTo(a[largest]) > 0) {
                     largest = right;
                 }
             }

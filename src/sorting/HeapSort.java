@@ -1,42 +1,71 @@
 package sorting;
 
+import sorting.logic.HeapSortTrace;
+
 /**
- * Heap Sort with a max-heap built directly in the array.
+ * Heap Sort with a max-heap built directly in the array (no PriorityQueue).
  * The array IS the tree:  left child = 2i+1, right child = 2i+2, parent = (i-1)/2.
  * Always O(n log n). Not stable.
+ *
+ * The trace.xxx(...) lines only print what happens (see logic/HeapSortTrace).
+ * They do not change the algorithm.
  */
 public class HeapSort {
     private static int comparisons;
+    private static int swaps;
+    private static HeapSortTrace trace;
 
-    public static void sort(Product[] a) {
+    /** The counts from one run, so the recap can compare runs. */
+    public record Result(int comparisons, int swaps) {}
+
+    // The index formulas: the tree is stored level by level in the array
+    public static int leftChild(int i)  { return 2 * i + 1; }
+    public static int rightChild(int i) { return 2 * i + 2; }
+    public static int parent(int i)     { return (i - 1) / 2; }
+
+    /** verbose = true: prints every step and waits for Enter. false: just sorts and counts. */
+    public static Result sort(Product[] a, boolean verbose) {
         comparisons = 0;
+        swaps = 0;
+        trace = new HeapSortTrace(verbose);
         int n = a.length;
 
-        // PHASE 1: build the max-heap (sift down from the last parent back to the root)
-        System.out.println("Phase 1: build max-heap");
-        for (int i = n / 2 - 1; i >= 0; i--) {
+        // =====================================================================
+        // PHASE 1: BUILD THE MAX-HEAP
+        // Every parent must be at least as large as its children. Leaves are already
+        // fine, so start at the last parent, parent(n - 1), and sift down back to the root.
+        // =====================================================================
+        trace.buildHeap(a);
+        for (int i = parent(n - 1); i >= 0; i--) {
+            trace.siftDownFrom(a, i, n);
             siftDown(a, i, n);
         }
-        System.out.println("  Max-heap built. Largest element in the root: " + a[0]);
-        printTree(a, n);
+        trace.heapBuilt(a);
 
-        // PHASE 2: swap the root with the last element, then repair the heap
-        System.out.println("Phase 2: move the root to the end, again and again");
+        // =====================================================================
+        // PHASE 2: SWAP THE ROOT WITH THE LAST ELEMENT, THEN REPAIR THE HEAP. AGAIN AND AGAIN.
+        // The root is the largest element in the heap, so it belongs at the end.
+        // After the swap the heap is one smaller: a[0..end-1] is heap, a[end..n-1] is sorted.
+        // =====================================================================
+        trace.sortPhase();
         for (int end = n - 1; end > 0; end--) {
-            Main.step("Root " + a[0] + " swaps with " + a[end] + " and is now in its final place");
-            Main.swap(a, 0, end);
-            siftDown(a, 0, end); // the heap is now a[0..end-1]
-            System.out.println("  Heap: " + Main.list(a, 0, end) + " | sorted: " + Main.list(a, end, n));
+            trace.rootToEnd(a, end);
+            swap(a, 0, end); // this long jump past equal elements is what makes Heap Sort NOT stable
+            siftDown(a, 0, end); // repair the heap a[0..end-1]
+            trace.heapRepaired(a, end);
         }
-        System.out.println("Comparisons: " + comparisons);
+
+        trace.done(comparisons, swaps);
+        return new Result(comparisons, swaps);
     }
 
     /** Moves a[i] down until it is larger than both its children. The heap is a[0..size-1]. */
     private static void siftDown(Product[] a, int i, int size) {
         while (true) {
-            int left = 2 * i + 1;
-            int right = 2 * i + 2;
+            int left = leftChild(i);
+            int right = rightChild(i);
             int largest = i;
+            
             if (left < size) {
                 comparisons++;
                 if (a[left].compareTo(a[largest]) > 0) {
@@ -50,28 +79,19 @@ public class HeapSort {
                 }
             }
             if (largest == i) {
+                trace.staysPut(a, i, size);
                 return;
             }
-            Main.step("  " + a[i] + " is smaller than its largest child " + a[largest] + " and moves one level down");
-            Main.swap(a, i, largest);
+            trace.movesDown(a, i, largest);
+            swap(a, i, largest);
             i = largest;
         }
     }
 
-    /** Prints the heap level by level (index [i] shows it is the same data as the array). */
-    private static void printTree(Product[] a, int size) {
-        int start = 0, level = 0;
-        while (start < size) {
-            int end = Math.min(2 * start + 1, size);
-            StringBuilder line = new StringBuilder("    Level " + level + ": ");
-            for (int i = start; i < end; i++) {
-                int parent = (i - 1) / 2;
-                line.append("[").append(i).append("] ").append(a[i].name).append(' ').append(a[i].price)
-                        .append(i > 0 ? " (parent " + parent + ")" : "").append("   ");
-            }
-            System.out.println(line);
-            start = end;
-            level++;
-        }
+    private static void swap(Product[] a, int i, int j) {
+        Product tmp = a[i];
+        a[i] = a[j];
+        a[j] = tmp;
+        swaps++;
     }
 }

@@ -5,15 +5,97 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Merge Sort</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  /* ---- event badge in front of the message ---- */
+  .event { display: inline-block; font: 700 12px ui-monospace, Consolas, monospace; padding: 3px 8px; border-radius: 4px;
+           margin-right: 10px; vertical-align: 2px; color: #fff; letter-spacing: .5px; }
+  .event.push { background: var(--left); }
+  .event.back { background: var(--muted); }
+  .event.pop  { background: var(--done); }
+  .event.merge { background: var(--compare); }
+
+  /* ---- call stack ---- */
+  .callstack { margin-top: 18px; }
+  .callstack h2 { font-size: 16px; margin: 0 0 2px; }
+  .callstack .hint { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  .frames { display: flex; flex-direction: column; gap: 6px; }
+  .frame { display: grid; grid-template-columns: 34px 150px 1fr auto; gap: 12px; align-items: center;
+           padding: 8px 10px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fafafa; }
+  .frame.top { border: 2px solid var(--text); background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .frame.top.enter { animation: drop .3s ease-out; }
+  .frame.top.leaving { opacity: .75; border-style: dashed; }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .depth { font: 700 13px ui-monospace, Consolas, monospace; color: var(--muted); text-align: center; }
+  .frame.top .depth { color: var(--text); }
+  .strip { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; }
+  .strip i { height: 16px; border-radius: 2px; background: var(--dim); opacity: .5; }
+  .strip i.left { background: var(--left); opacity: 1; }
+  .strip i.right { background: var(--right); opacity: 1; }
+  .strip i.wait { opacity: .35; }
+  .strip i.done { background: var(--done); opacity: 1; }
+  .call { font: 13px ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .call .side { color: var(--muted); }
+  .status { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .status.waitL { background: #dbeafe; color: #1e40af; }
+  .status.waitR { background: #ffedd5; color: #9a3412; }
+  .status.base, .status.merge { background: #dcfce7; color: #166534; }
+  .frame.bottom { background: transparent; border-style: dashed; color: var(--muted); font-size: 13px;
+                  grid-template-columns: 34px 1fr; }
+  .frame.popped { background: transparent; border-style: dashed; color: var(--muted); font-size: 13px;
+                  grid-template-columns: 34px 1fr; text-decoration: line-through; }
+
+  .side-note { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .side-note div { background: #f9fafb; border-radius: 8px; padding: 8px 10px; }
+  .side-note b { color: var(--text); }
+
+  /* ---- page layout: visual on the left, arrays on the right ---- */
+  main { max-width: 1360px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+  .arrays { position: sticky; top: 12px; }
+  .arrays h2 { font-size: 16px; margin: 0 0 2px; }
+  .arrays .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .arr { margin-bottom: 14px; }
+  .arr-title { font: 600 13px ui-monospace, Consolas, monospace; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .arr-title .ptr { color: var(--muted); font-weight: 400; }
+  .arr.left .arr-title span:first-child { color: var(--left); }
+  .arr.right .arr-title span:first-child { color: var(--right); }
+  .cells { display: flex; flex-direction: column; gap: 4px; }
+  .cell { display: grid; grid-template-columns: 26px 1fr auto 22px; align-items: center; gap: 6px;
+          padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; font-size: 13px;
+          transition: background .25s, color .25s; }
+  .cell .ix { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
+  .cell .pr { font-weight: 700; }
+  .cell .arrow { font: 700 12px ui-monospace, Consolas, monospace; color: var(--text); text-align: right; }
+  .cell.used { background: var(--left); border-color: var(--left); color: #fff; }
+  .cell.used .ix { color: #dbeafe; }
+  .cell.cmp { outline: 3px solid var(--compare); outline-offset: -1px; }
+  .cell.empty { border-style: dashed; color: var(--muted); background: transparent; }
+  .cell.filled { background: #f0fdf4; border-color: var(--done); }
+  .arr-none { color: var(--muted); font-size: 13px; background: #f9fafb; border-radius: 8px; padding: 10px; }
+  .key { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
+  .key span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px;
+                      vertical-align: -1px; border: 1px solid #d1d5db; background: var(--c); }
+
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } .arrays { position: static; } }
+
+  @media (max-width: 640px) {
+    .frame { grid-template-columns: 26px 90px 1fr; }
+    .frame .call { grid-column: 1 / -1; order: 5; }
+    .side-note { grid-template-columns: 1fr; }
+  }
+</style>
 </head>
 <body>
 <main>
   <nav><a href="index.html">Overview</a><a href="bubble.html">Bubble</a><a class="active" href="merge.html">Merge</a><a href="quick.html">Quick</a><a href="heap.html">Heap</a></nav>
   <h1>Merge Sort</h1>
-  <p class="intro">The list is split in half again and again until each part has one product. Then the parts are merged
-    back together in sorted order. The left half is always finished completely before the right half starts. The
-    "waiting calls" box shows which right halves are still waiting.</p>
+  <p class="intro">Every call to <code>mergeSort</code> splits its part in two and calls itself on the <b>left</b> half
+    first. That call goes on top of the <b>call stack</b> and the caller pauses. So it goes left, left, left until a
+    part has one product (the base case). That call returns and is popped, and control goes back to the caller, which
+    now does its <b>right</b> half (which again goes left first). A call only merges and gets popped once
+    <i>both</i> halves have come back sorted.</p>
 
+  <div class="layout">
   <div class="panel">
     <div class="bars" id="bars"></div>
     <div class="message" id="message"></div>
@@ -27,20 +109,37 @@
       <span style="--c:var(--left)">Left half</span>
       <span style="--c:var(--right)">Right half</span>
       <span style="--c:var(--compare)">Being compared</span>
-      <span style="--c:var(--done)">Merged (sorted part)</span>
+      <span style="--c:var(--done)">Sorted (returned)</span>
       <span style="--c:var(--dim)">Not in this call</span>
     </div>
-    <div class="extra">
-      <strong>Waiting calls</strong> (top = next)
-      <div class="stack" id="stack"></div>
+
+    <div class="callstack">
+      <h2>Call stack <span id="depth" style="color:var(--muted);font-weight:400"></span></h2>
+      <p class="hint">Each row is one call to <code>mergeSort</code> that has started but not returned yet.
+        The <b>top row</b> is running now; every row under it is <b>paused</b>, waiting for the row above it to return.
+        The strip shows which of the 12 positions that call is responsible for.</p>
+      <div class="frames" id="frames"></div>
+      <div class="side-note">
+        <div><b>PUSH</b>: a new call starts and goes on top. The caller pauses.</div>
+        <div><b>POP</b>: the top call returns its sorted part and is removed. Its caller continues.</div>
+      </div>
     </div>
+  </div>
+
+  <aside class="panel arrays">
+    <h2>left[] and right[]</h2>
+    <p class="hint" id="arr-hint"></p>
+    <div class="key"><span style="--c:#fff">Not used yet</span><span style="--c:var(--left)">Used (copied to result)</span>
+      <span style="--c:#fff;outline:2px solid var(--compare)">Compared now</span></div>
+    <div id="arr-body"></div>
+  </aside>
   </div>
 </main>
 <script src="common.js"></script>
 <script>
   const a = PRODUCTS.map(p => ({ ...p }));
   const rec = recorder(a);
-  const waiting = [];
+  const stack = [];          // our own copy of the call stack: { lo, hi, mid, side, status }
   let comparisons = 0;
 
   const names = (lo, hi) => "[" + a.slice(lo, hi + 1).map(p => p.name).join(", ") + "]";
@@ -50,25 +149,54 @@
     for (let k = 0; k < a.length; k++) m[k] = k < lo || k > hi ? "dim" : fn(k);
     return m;
   }
-  const add = (msg, m) => rec.add(msg, m, { stack: [...waiting].reverse() });
+  // Every step stores a snapshot of the stack, the kind of event and (for POP) the call that just left
+  // view = what the right-hand panel shows: the running call's left[], right[], result[] and the pointers i, j, k
+  let view = null;
+  const add = (event, msg, m, popped = null) =>
+    rec.add(msg, m, { event, popped, stack: stack.map(f => ({ ...f, label: names(f.lo, f.hi) })),
+                      view: view && JSON.parse(JSON.stringify(view)) });
 
-  function mergeSort(lo, hi) {
-    if (lo >= hi) {
-      add(`${a[lo].name} is alone, so it is already sorted`, marks(lo, hi, () => "done"));
+  function mergeSort(lo, hi, side) {
+    const me = { lo, hi, mid: null, side, status: "" };
+    stack.push(me);                                   // PUSH: new call on top
+
+    if (lo >= hi) {                                   // BASE CASE
+      me.status = "base";
+      view = { kind: "base", call: names(lo, hi) };
+      add("push", `mergeSort([${a[lo].name}]) is called (${side}). Only one product, so it is already sorted: BASE CASE, nothing to split.`,
+          marks(lo, hi, () => "done"));
+      lastPopped = { ...me, label: names(lo, hi) };
+      stack.pop();                                    // POP: return straight away
       return;
     }
+
     // 1. DIVIDE
-    const mid = Math.floor((lo + hi + 1) / 2);   // same split as the Java code (left = first half)
-    add(`Split ${names(lo, hi)} into ${names(lo, mid - 1)} and ${names(mid, hi)}`,
+    const mid = Math.floor((lo + hi + 1) / 2);        // same split as the Java code (left = first half)
+    me.mid = mid;
+    me.status = "waitL";
+    view = { kind: "split", call: names(lo, hi), left: a.slice(lo, mid), right: a.slice(mid, hi + 1), i: 0, j: 0, result: null };
+    add("push", `mergeSort(${names(lo, hi)}) is called (${side}). Split into ${names(lo, mid - 1)} and ${names(mid, hi)}. ` +
+        `It PAUSES and calls mergeSort on the LEFT half first.`,
         marks(lo, hi, k => (k < mid ? "left" : "right")));
 
     // 2. SOLVE RECURSIVELY: left first, right waits
-    waiting.push(`mergeSort(${names(mid, hi)})`);
-    mergeSort(lo, mid - 1);
-    waiting.pop();
-    mergeSort(mid, hi);
+    mergeSort(lo, mid - 1, "left half");
+
+    me.status = "waitR";
+    view = { kind: "waitR", call: names(lo, hi), left: a.slice(lo, mid), right: a.slice(mid, hi + 1), i: 0, j: 0, result: null };
+    add("back", `Back in mergeSort(${names(lo, hi)}): the left half returned sorted ${names(lo, mid - 1)}. ` +
+        `It PAUSES again and calls mergeSort on the RIGHT half.`,
+        marks(lo, hi, k => (k < mid ? "done" : "right")), lastPopped);
+
+    mergeSort(mid, hi, "right half");
 
     // 3. COMBINE (MERGE)
+    me.status = "merge";
+    view = { kind: "merge", call: names(lo, hi), left: a.slice(lo, mid), right: a.slice(mid, hi + 1), i: 0, j: 0,
+             result: Array(hi - lo + 1).fill(null) };
+    add("back", `Back in mergeSort(${names(lo, hi)}): both halves are sorted. Now it MERGES them.`,
+        marks(lo, hi, k => (k < mid ? "left" : "right")), lastPopped);
+
     const left = a.slice(lo, mid), right = a.slice(mid, hi + 1);
     let i = 0, j = 0, k = lo;
     // While merging we show: merged so far | rest of left | rest of right
@@ -85,26 +213,143 @@
       const takeLeft = left[i].price <= right[j].price;   // '<=' : on equal price take LEFT first (stable)
       const chosen = takeLeft ? left[i] : right[j];
       const why = left[i].price === right[j].price ? " (same price, so left goes first: stable)" : " is smallest";
-      add(`Merge: ${label(left[i])} vs ${label(right[j])}. ${chosen.name}${why}`, m);
+      Object.assign(view, { i, j, cmp: true });
+      add("merge", `Merge: ${label(left[i])} vs ${label(right[j])}. ${chosen.name}${why}`, m);
+      view.result[k - lo] = chosen;
       a[k++] = chosen;
       takeLeft ? i++ : j++;
     }
-    while (i < left.length) a[k++] = left[i++];
-    while (j < right.length) a[k++] = right[j++];
-    add(`Merged into ${names(lo, hi)}`, marks(lo, hi, () => "done"));
+    // One side is empty: the rest of the other side is copied over without comparing
+    while (i < left.length) { view.result[k - lo] = left[i]; a[k++] = left[i++]; }
+    while (j < right.length) { view.result[k - lo] = right[j]; a[k++] = right[j++]; }
+    Object.assign(view, { i, j, cmp: false });
+    add("pop", `Merged into ${names(lo, hi)}. This call is done: it returns and is POPPED off the stack.`,
+        marks(lo, hi, () => "done"));
+    lastPopped = { ...me, label: names(lo, hi) };
+    stack.pop();                                      // POP
+  }
+  let lastPopped = null;   // the call that returned most recently, shown faded on the next step
+
+  add("", "Start: 12 products in random order. The stack is empty. Press Next (or → / y).", {});
+  mergeSort(0, a.length - 1, "whole array");
+  view = null;
+  for (let k = 0; k < a.length; k++) rec.done.add(k);
+  add("", `Sorted! ${comparisons} comparisons. The stack is empty again. Equal prices kept their original order.`, {});
+
+  // ---------- drawing the stack ----------
+  const STATUS = {
+    waitL: "paused: waiting for LEFT half",
+    waitR: "paused: waiting for RIGHT half",
+    base: "base case → returns now",
+    merge: "merging → then returns",
+  };
+  const EVENT = { push: "PUSH", back: "BACK", pop: "POP", merge: "MERGE" };
+
+  function strip(f) {
+    let html = "";
+    for (let k = 0; k < 12; k++) {
+      let c = "";
+      if (k >= f.lo && k <= f.hi) {
+        if (f.status === "base" || f.status === "merge") c = "done";
+        else if (k < f.mid) c = f.status === "waitL" ? "left" : "done";
+        else c = f.status === "waitL" ? "right wait" : "right";
+      }
+      html += `<i class="${c}"></i>`;
+    }
+    return `<div class="strip">${html}</div>`;
   }
 
-  add("Start: 12 products in random order. Press Next (or → / y).", {});
-  mergeSort(0, a.length - 1);
-  for (let k = 0; k < a.length; k++) rec.done.add(k);
-  add(`Sorted! ${comparisons} comparisons. Equal prices kept their original order.`, {});
+  function cells(items, used, cmpAt, ptrName, ptr) {
+    return `<div class="cells">` + items.map((p, x) => {
+      const cls = ["cell"];
+      if (x < used) cls.push("used");
+      if (x === cmpAt) cls.push("cmp");
+      return `<div class="${cls.join(" ")}"><span class="ix">[${x}]</span><span>${p.name}</span>` +
+             `<span class="pr">${p.price}</span><span class="arrow">${x === ptr ? "← " + ptrName : ""}</span></div>`;
+    }).join("") + `</div>`;
+  }
 
+  function drawArrays(v) {
+    const hint = document.getElementById("arr-hint");
+    const body = document.getElementById("arr-body");
+    if (!v) {
+      hint.textContent = "";
+      body.innerHTML = `<div class="arr-none">No call is running right now.</div>`;
+      return;
+    }
+    if (v.kind === "base") {
+      hint.innerHTML = `Running: <code>mergeSort(${v.call})</code>`;
+      body.innerHTML = `<div class="arr-none">Only one element, so this call makes <b>no</b> left[] or right[] array.
+        It just returns the list as it is.</div>`;
+      return;
+    }
+    const n = v.left.length + v.right.length;
+    hint.innerHTML = `Running: <code>mergeSort(${v.call})</code><br>` + {
+      split: `<code>left = copyOfRange(list, 0, ${v.left.length})</code>, <code>right = copyOfRange(list, ${v.left.length}, ${n})</code>. Both are still unsorted.`,
+      waitR: `left[] came back sorted. right[] is still waiting to be sorted.`,
+      merge: `Both are sorted. Compare <code>left[i]</code> and <code>right[j]</code>, copy the smaller one into result[], and move that pointer one step.`,
+    }[v.kind];
+
+    const merging = v.kind === "merge";
+    const used = (len, p) => (merging ? p : 0);
+    let html =
+      `<div class="arr left"><div class="arr-title"><span>left[] (${v.left.length})</span>` +
+      `<span class="ptr">${merging ? "i = " + v.i : ""}</span></div>` +
+      cells(v.left, used(v.left.length, v.i), merging && v.cmp ? v.i : -1, "i", merging ? v.i : -1) + `</div>` +
+      `<div class="arr right"><div class="arr-title"><span>right[] (${v.right.length})</span>` +
+      `<span class="ptr">${merging ? "j = " + v.j : ""}</span></div>` +
+      cells(v.right, used(v.right.length, v.j), merging && v.cmp ? v.j : -1, "j", merging ? v.j : -1) + `</div>`;
+
+    if (merging) {
+      const k = v.result.filter(Boolean).length;
+      html += `<div class="arr"><div class="arr-title"><span>result[] (${n})</span><span class="ptr">k = ${k}</span></div>` +
+        `<div class="cells">` + v.result.map((p, x) => p
+          ? `<div class="cell filled"><span class="ix">[${x}]</span><span>${p.name}</span><span class="pr">${p.price}</span><span class="arrow"></span></div>`
+          : `<div class="cell empty"><span class="ix">[${x}]</span><span>empty</span><span></span><span class="arrow">${x === k ? "← k" : ""}</span></div>`
+        ).join("") + `</div></div>`;
+    }
+    body.innerHTML = html;
+  }
+
+  let prevDepth = 0;
   runVisualizer(rec.steps, {
     extraRender(s) {
-      const box = document.getElementById("stack");
-      box.innerHTML = s.extra.stack.length
-        ? s.extra.stack.map(t => `<div>${t}</div>`).join("")
-        : "<em>none</em>";
+      const { stack, event, popped } = s.extra;
+      drawArrays(s.extra.view);
+
+      // badge before the message
+      const msg = document.getElementById("message");
+      if (event) msg.insertAdjacentHTML("afterbegin", `<span class="event ${event}">${EVENT[event]}</span>`);
+
+      document.getElementById("depth").textContent = `(depth ${stack.length})`;
+
+      const top = stack.length - 1;
+      const grew = stack.length > prevDepth;
+      prevDepth = stack.length;
+      let html = "";
+      // the call that was just popped, shown faded above the stack
+      if (popped && event === "back") {
+        html += `<div class="frame popped"><div class="depth">↑</div>
+                 <div>mergeSort(${popped.label}) returned and was popped</div></div>`;
+      }
+      for (let d = top; d >= 0; d--) {                 // draw from the top of the stack down
+        const f = stack[d];
+        const cls = ["frame"];
+        if (d === top) {
+          cls.push("top");
+          if (grew && event === "push") cls.push("enter");
+          if (f.status === "base" || event === "pop") cls.push("leaving");
+        }
+        html += `<div class="${cls.join(" ")}">
+          <div class="depth">${d + 1}</div>
+          ${strip(f)}
+          <div class="call">mergeSort(${f.label}) <span class="side">· ${f.side}</span></div>
+          <span class="status ${f.status}">${d === top && f.status !== "base" && f.status !== "merge"
+              ? STATUS[f.status].replace("paused: ", "") : STATUS[f.status]}</span>
+        </div>`;
+      }
+      html += `<div class="frame bottom"><div class="depth">0</div><div>bottom of the stack: the code that called mergeSort the first time</div></div>`;
+      document.getElementById("frames").innerHTML = html;
     },
   });
 </script>

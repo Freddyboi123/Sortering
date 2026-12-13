@@ -8,14 +8,21 @@ Three pairs have the same price (Kasket/Handsker 99, T-shirt/Skjorte 149, Hue/TÃ
 Run `Main` in IntelliJ, or `.\run.ps1`. The program asks which sort to demonstrate, shows it step by step
 (Enter = next step, `a` = run to the end), and prints the final result and the number of comparisons.
 
+The algorithm files only contain the algorithms. Everything that is only there to show them
+(menu, printing, recaps) is in [src/sorting/logic/](src/sorting/logic/).
+
 | File | Contents |
 |---|---|
+| [Main.java](src/sorting/Main.java) | Start here: runs the menu |
 | [Product.java](src/sorting/Product.java) | Product (name + price) and the dataset |
-| [Main.java](src/sorting/Main.java) | Menu with Scanner and step-by-step pauses |
 | [BubbleSort.java](src/sorting/BubbleSort.java) | Early exit. `>` keeps it stable |
 | [MergeSort.java](src/sorting/MergeSort.java) | Divide / solve recursively / merge. `<=` keeps it stable |
-| [QuickSort.java](src/sorting/QuickSort.java) | Lomuto, last element as pivot |
+| [QuickSort.java](src/sorting/QuickSort.java) | Lomuto. Pivot: last element or median of three |
 | [HeapSort.java](src/sorting/HeapSort.java) | Max-heap in the array (2i+1, 2i+2, (i-1)/2) |
+| [logic/Menu.java](src/sorting/logic/Menu.java) | Menus, recap tables, bigger datasets, stability check |
+| [logic/Console.java](src/sorting/logic/Console.java) | Step-by-step pauses and printing lists |
+| [logic/Datasets.java](src/sorting/logic/Datasets.java) | Sorted, reversed and generated datasets |
+| logic/*Trace.java | The step-by-step output for each algorithm |
 
 ## HTML (visual)
 

@@ -1,12 +1,22 @@
 package sorting;
 
+import sorting.logic.BubbleSortTrace;
+
 /**
  * Bubble Sort with early exit.
  * Best case (already sorted): O(n). Worst case (reversed): O(n^2). Stable.
+ *
+ * The trace.xxx(...) lines only print what happens (see logic/BubbleSortTrace).
+ * They do not change the algorithm.
  */
 public class BubbleSort {
 
-    public static void sort(Product[] list) {
+    /** The counts from one run, so the recap can compare runs. */
+    public record Result(int comparisons, int swaps) {}
+
+    /** verbose = true: prints every comparison and waits for Enter. false: just sorts and counts. */
+    public static Result sort(Product[] list, boolean verbose) {
+        BubbleSortTrace trace = new BubbleSortTrace(verbose);
         int comparisons = 0;
         int swaps = 0;
         int n = list.length;
@@ -14,30 +24,31 @@ public class BubbleSort {
         for (int pass = 1; pass < n; pass++) {
             boolean swapped = false;
 
-            // After each pass the largest remaining element has "bubbled" to the end,
-            // so each pass can stop one position earlier.
             for (int j = 0; j < n - pass; j++) {
                 comparisons++;
-                if (list[j].compareTo(list[j + 1]) > 0) { // '> 0' (not '>= 0') -> equal prices never swap -> STABLE
-                    String message = "Pass " + pass + ": " + list[j] + " and " + list[j + 1] + " swap places";
-                    Main.swap(list, j, j + 1);
+                if (list[j].compareTo(list[j + 1]) > 0) { // '>' and not '>=': equal products never swap, so it is stable
+                    swap(list, j, j + 1);
                     swaps++;
                     swapped = true;
-                    Main.step(message + "\n  " + Main.list(list));
+                    trace.swapped(list, pass, j);
                 } else {
-                    Main.step("Pass " + pass + ": " + list[j] + " <= " + list[j + 1] + ", no swap"
-                            + "\n  " + Main.list(list));
+                    trace.noSwap(list, pass, j);
                 }
             }
-
-            System.out.println("  After pass " + pass + ": " + Main.list(list, 0, n - pass)
-                    + " | " + Main.list(list, n - pass, n) + "   <- right of | is in its final place");
+            trace.passDone(list, pass);
 
             if (!swapped) { // EARLY EXIT
-                System.out.println("  No swaps in pass " + pass + " -> the list is sorted, stop early");
+                trace.earlyExit(pass);
                 break;
             }
         }
-        System.out.println("Comparisons: " + comparisons + ", swaps: " + swaps);
+        trace.done(comparisons, swaps);
+        return new Result(comparisons, swaps);
+    }
+
+    private static void swap(Product[] a, int i, int j) {
+        Product tmp = a[i];
+        a[i] = a[j];
+        a[j] = tmp;
     }
 }

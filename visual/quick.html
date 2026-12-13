@@ -5,22 +5,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quick Sort</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  /* row of pointer arrows, lined up with the bars above it */
+  .ptrs { display: flex; gap: 6px; min-height: 58px; margin-top: 4px; }
+  .ptrs .slot { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+  .ptr { font: 700 13px ui-monospace, Consolas, monospace; line-height: 1; padding: 3px 6px; border-radius: 4px; color: #fff;
+         white-space: nowrap; }
+  .ptr::before { content: "▲"; display: block; text-align: center; font-size: 11px; margin-bottom: 1px; }
+  .ptr.i { background: var(--left); }
+  .ptr.j { background: var(--compare); }
+  .ptr.p { background: var(--pivot); }
+  /* i = lo - 1: "before" the first element of the part, so it sits between two bars */
+  .ptr.before { position: absolute; left: 0; transform: translateX(-50%); opacity: .8; }
+  .ptr.before::before { content: "▲"; }
+  .ptr-values { font: 14px ui-monospace, Consolas, monospace; color: var(--muted); margin-top: 6px; }
+  .ptr-values b { color: var(--text); }
+  .ptr-help { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; font-size: 13px; }
+  .ptr-help div { background: #f9fafb; border-radius: 8px; padding: 8px 10px; color: var(--muted); }
+  .ptr-help .ptr { display: inline-block; margin-right: 6px; }
+  .ptr-help .ptr::before { content: none; }
+  @media (max-width: 640px) { .ptrs { gap: 3px; } .ptr { font-size: 10px; padding: 2px 3px; } .ptr-help { grid-template-columns: 1fr; } }
+</style>
 </head>
 <body>
 <main>
   <nav><a href="index.html">Overview</a><a href="bubble.html">Bubble</a><a href="merge.html">Merge</a><a class="active" href="quick.html">Quick</a><a href="heap.html">Heap</a></nav>
   <h1>Quick Sort</h1>
-  <p class="intro">The last product in the part is the pivot (purple). Pointer <b>j</b> walks through the part. Products cheaper
+  <p class="intro">The pivot (purple) is the last product in the part, or with "Median of three" the middle one of
+    the first, middle and last product, which is moved to the end first. Pointer <b>j</b> walks through the part. Products cheaper
     than the pivot are moved to the left (blue). Then the pivot is swapped in between, and that is its final place. Try
-    the sorted input to see a bad pivot: one side is always empty.</p>
+    the sorted input with "Last element" to see a bad pivot: one side is always empty. Then switch to
+    "Median of three".</p>
 
   <div class="panel">
     <div class="controls" style="margin-bottom:12px">
       <label>Input:</label>
       <button id="inRandom" class="primary">Random</button>
       <button id="inSorted">Already sorted</button>
+      <button id="inReversed">Reverse sorted</button>
+      <label style="margin-left:16px">Pivot:</label>
+      <button id="pvLast" class="primary">Last element</button>
+      <button id="pvMedian">Median of three</button>
     </div>
     <div class="bars" id="bars"></div>
+    <div class="ptrs" id="ptrs"></div>
+    <div class="ptr-values" id="ptr-values"></div>
     <div class="message" id="message"></div>
     <div class="controls">
       <button id="reset">Reset</button><button id="prev">Prev</button>
@@ -33,15 +62,24 @@
       <span style="--c:var(--left)">Smaller than pivot</span>
       <span style="--c:var(--right)">Not smaller than pivot</span>
       <span style="--c:var(--compare)">j: being checked</span>
+      <span style="--c:var(--swap)">Swapping (i and j)</span>
       <span style="--c:var(--bar)">Not checked yet</span>
       <span style="--c:var(--done)">In final place</span>
       <span style="--c:var(--dim)">Not in this part</span>
+    </div>
+    <div class="ptr-help">
+      <div><span class="ptr i">i</span>the end of the "smaller than pivot" area. Everything from the start of the part up to i is smaller.
+        It starts one <i>before</i> the part (lo - 1), because nothing is smaller yet.</div>
+      <div><span class="ptr j">j</span>walks through the part one by one and checks each product against the pivot.
+        If it is smaller, i moves one step and a[i] and a[j] swap.</div>
+      <div><span class="ptr p">P</span>the pivot. It is the last product of the part (hi) while j walks.
+        At the end it is swapped to i + 1, which is its final place.</div>
     </div>
   </div>
 </main>
 <script src="common.js"></script>
 <script>
-  function buildSteps(input) {
+  function buildSteps(input, pivotMode) {
     const a = input.map(p => ({ ...p }));
     const rec = recorder(a);
     let comparisons = 0;
@@ -56,7 +94,7 @@
         else if (k === hi) m[k] = "pivot";
         else if (k <= i) m[k] = "left";
         else if (k < j) m[k] = "right";
-        else if (k === j) m[k] = "compare";
+        else if (k === j) m[k] = "compare";   // j: the product being checked in this step
       }
       return m;
     }
@@ -69,17 +107,49 @@
         return;
       }
       // PARTITION (Lomuto, last element as pivot)
+      if (pivotMode === "median") {
+        // MEDIAN OF THREE: look at first, middle and last, and move the middle value to the end
+        const mid = Math.floor((lo + hi) / 2);
+        const le = (x, y) => { comparisons++; return a[x].price <= a[y].price; };
+        let m;
+        if (le(lo, mid)) m = le(mid, hi) ? mid : (le(lo, hi) ? hi : lo);
+        else m = le(lo, hi) ? lo : (le(mid, hi) ? hi : mid);
+        const three = marks(lo, hi, lo - 1, -1);
+        for (const x of [lo, mid, hi]) three[x] = "compare";
+        three[m] = "pivot";
+        rec.add(`Median of three in ${names(lo, hi)}: first ${label(a[lo])}, middle ${label(a[mid])}, last ${label(a[hi])}. ` +
+                `The median is ${a[m].name}` + (m === hi ? ", which is already last." : `, so it is swapped to the end (index ${hi}).`),
+                three, { lo, hi, i: lo - 1, j: null, p: m });
+        if (m !== hi) [a[m], a[hi]] = [a[hi], a[m]];
+      }
       const pivot = a[hi];
-      rec.add(`Partition ${names(lo, hi)}. Pivot is ${label(pivot)}`, marks(lo, hi, lo - 1, hi));
       let i = lo - 1;
+      rec.add(`Partition ${names(lo, hi)}. Pivot P is ${label(pivot)} at index ${hi}. i starts at ${i} (before the part), j starts at ${lo}.`,
+              marks(lo, hi, i, lo), { lo, hi, i, j: lo, p: hi });
       for (let j = lo; j < hi; j++) {
         comparisons++;
-        if (a[j].price < pivot.price) {
+        // STEP 1: CHECK. j points at the product; nothing has moved yet
+        const checked = a[j];
+        if (checked.price < pivot.price) {
+          rec.add(`CHECK j=${j}: is ${checked.name} (${checked.price}) smaller than pivot ${pivot.price}? YES, so it must move to the left side.`,
+                  marks(lo, hi, i, j), { lo, hi, i, j, p: hi });
+
+          // STEP 2: MOVE. i moves one step, then a[i] and a[j] swap
           i++;
           [a[i], a[j]] = [a[j], a[i]];
-          rec.add(`j=${j}: ${a[i].name} (${a[i].price}) < ${pivot.price}, so it moves to the left side`, marks(lo, hi, i, j + 1));
+          const m = marks(lo, hi, i, j);
+          let how;
+          if (i === j) {
+            how = `i moves to ${i}. i and j point at the same product, so it is already in place (no swap)`;
+          } else {
+            how = `i moves to ${i}, then a[${i}] and a[${j}] swap: ${checked.name} goes to index ${i} and ${a[j].name} goes to index ${j}`;
+            m[i] = "swap";
+            m[j] = "swap";
+          }
+          rec.add(`MOVE: ${how}.`, m, { lo, hi, i, j, p: hi });
         } else {
-          rec.add(`j=${j}: ${a[j].name} (${a[j].price}) is not smaller than ${pivot.price}, so it stays on the right`, marks(lo, hi, i, j + 1));
+          rec.add(`CHECK j=${j}: is ${checked.name} (${checked.price}) smaller than pivot ${pivot.price}? NO, so it stays on the right. i stays at ${i}, j moves on.`,
+                  marks(lo, hi, i, j), { lo, hi, i, j, p: hi });
         }
       }
       const p = i + 1;
@@ -89,7 +159,8 @@
       const verdict = (leftSize === 0 || rightSize === 0) && hi - lo > 1
         ? "BAD pivot: one side is empty!"
         : `left side has ${leftSize}, right side has ${rightSize}`;
-      rec.add(`Pivot ${pivot.name} is swapped in at index ${p}, its final place. ${verdict}`, marks(lo, hi, -1, -1));
+      rec.add(`j reached the pivot. Pivot ${pivot.name} is swapped from index ${hi} to i + 1 = ${p}, its final place. ${verdict}`,
+              marks(lo, hi, -1, -1), { lo, hi, i, j: null, p });
 
       // TWO RECURSIVE CALLS
       quickSort(lo, p - 1);
@@ -102,11 +173,43 @@
     return rec.steps;
   }
 
+  /** Draws the i, j and P arrows under the bars. */
+  function drawPointers(s) {
+    const row = document.getElementById("ptrs");
+    const values = document.getElementById("ptr-values");
+    const ptr = s.extra && s.extra.lo !== undefined ? s.extra : null;
+    let html = "";
+    for (let k = 0; k < s.arr.length; k++) {
+      let inner = "";
+      if (ptr) {
+        if (ptr.p === k) inner += `<span class="ptr p">P</span>`;
+        if (ptr.j === k) inner += `<span class="ptr j">j</span>`;
+        if (ptr.i === k) inner += `<span class="ptr i">i</span>`;
+        // i = lo - 1 when nothing is smaller yet: draw it between bar lo-1 and bar lo
+        if (ptr.j !== null && ptr.i === ptr.lo - 1 && k === ptr.lo) inner += `<span class="ptr i before">i</span>`;
+      }
+      html += `<div class="slot">${inner}</div>`;
+    }
+    row.innerHTML = html;
+    values.innerHTML = ptr
+      ? `part = [${ptr.lo}..${ptr.hi}] &nbsp; <b>i = ${ptr.i}</b> &nbsp; <b>j = ${ptr.j === null ? "–" : ptr.j}</b> &nbsp; <b>P = ${ptr.p}</b>`
+      : "";
+  }
+
   const sorted = [...PRODUCTS].sort((x, y) => x.price - y.price);
-  const btnR = document.getElementById("inRandom"), btnS = document.getElementById("inSorted");
-  btnR.onclick = () => { btnR.className = "primary"; btnS.className = ""; runVisualizer(buildSteps(PRODUCTS)); };
-  btnS.onclick = () => { btnS.className = "primary"; btnR.className = ""; runVisualizer(buildSteps(sorted)); };
-  runVisualizer(buildSteps(PRODUCTS));
+  const INPUTS = { inRandom: PRODUCTS, inSorted: sorted, inReversed: [...sorted].reverse() };
+  const PIVOTS = { pvLast: "last", pvMedian: "median" };
+  let input = "inRandom", pivotMode = "pvLast";
+  const opts = { extraRender: drawPointers };
+
+  function start() {
+    for (const id in INPUTS) document.getElementById(id).className = id === input ? "primary" : "";
+    for (const id in PIVOTS) document.getElementById(id).className = id === pivotMode ? "primary" : "";
+    runVisualizer(buildSteps(INPUTS[input], PIVOTS[pivotMode]), opts);
+  }
+  for (const id in INPUTS) document.getElementById(id).onclick = () => { input = id; start(); };
+  for (const id in PIVOTS) document.getElementById(id).onclick = () => { pivotMode = id; start(); };
+  start();
 </script>
 </body>
 </html>

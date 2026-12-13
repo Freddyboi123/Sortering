@@ -11,5 +11,5 @@ if (-not (Get-Command javac -ErrorAction SilentlyContinue)) {
     }
 }
 
-& "${bin}javac" -encoding UTF-8 -d out (Get-ChildItem src\sorting\*.java).FullName
+& "${bin}javac" -encoding UTF-8 -d out (Get-ChildItem src\sorting -Recurse -Filter *.java).FullName
 & "${bin}java" -cp out sorting.Main

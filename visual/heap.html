@@ -15,8 +15,15 @@
     Phase 1 builds a max-heap. Phase 2 swaps the root (most expensive) to the end, again and again.</p>
 
   <div class="panel">
+    <div class="controls" style="margin-bottom:12px">
+      <label>Input:</label>
+      <button id="inRandom" class="primary">Random</button>
+      <button id="inSorted">Already sorted</button>
+      <button id="inReversed">Reverse sorted</button>
+    </div>
     <svg id="tree" viewBox="0 0 960 300" width="100%" role="img" aria-label="Heap as a tree"></svg>
     <div class="bars" id="bars" style="height:220px"></div>
+    <div id="split" style="font:14px ui-monospace,Consolas,monospace;color:var(--muted);margin-top:6px"></div>
     <div class="message" id="message"></div>
     <div class="controls">
       <button id="reset">Reset</button><button id="prev">Prev</button>
@@ -34,9 +41,11 @@
 </main>
 <script src="common.js"></script>
 <script>
-  const a = PRODUCTS.map(p => ({ ...p }));
+  const n = PRODUCTS.length;
+
+  function buildSteps(input) {
+  const a = input.map(p => ({ ...p }));
   const rec = recorder(a);
-  const n = a.length;
   let heapSize = n;
   let comparisons = 0;
   const add = (msg, marks = {}) => rec.add(msg, marks, { heapSize });
@@ -80,6 +89,8 @@
   rec.done.add(0);
   heapSize = 0;
   add(`Sorted! ${comparisons} comparisons. Look at the equal prices: Heap Sort is not stable.`);
+  return rec.steps;
+  }
 
   // ---- draw the tree ----
   const COLORS = { compare: "var(--compare)", swap: "var(--swap)", done: "var(--done)", "": "var(--bar)" };
@@ -110,7 +121,25 @@
     svg.innerHTML = html;
   }
 
-  runVisualizer(rec.steps, { extraRender: drawTree });
+  // the line under the bars: which part of the array is still heap, and which part is sorted
+  function drawSplit(s) {
+    const h = s.extra.heapSize;
+    document.getElementById("split").innerHTML =
+      h === n ? `heap = a[0..${n - 1}] (the whole array)`
+      : h === 0 ? `sorted = a[0..${n - 1}] (the whole array)`
+      : `heap = a[0..${h - 1}] &nbsp;|&nbsp; sorted = a[${h}..${n - 1}]`;
+  }
+
+  const sorted = [...PRODUCTS].sort((x, y) => x.price - y.price);
+  const INPUTS = { inRandom: PRODUCTS, inSorted: sorted, inReversed: [...sorted].reverse() };
+  const opts = { extraRender(s) { drawTree(s); drawSplit(s); } };
+  for (const id in INPUTS) {
+    document.getElementById(id).onclick = () => {
+      for (const other in INPUTS) document.getElementById(other).className = other === id ? "primary" : "";
+      runVisualizer(buildSteps(INPUTS[id]), opts);
+    };
+  }
+  runVisualizer(buildSteps(PRODUCTS), opts);
 </script>
 </body>
 </html>
